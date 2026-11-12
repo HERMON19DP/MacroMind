@@ -27,12 +27,29 @@ const globalApiLimiter = rateLimit({
 });
 
 app.use(helmet());
+
+const allowedOrigins = (
+  process.env.CORS_ORIGINS ||
+  "http://localhost:5173,http://127.0.0.1:5173,http://192.168.29.237:5173"
+)
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: "http://192.168.29.237:5173",
+    origin: (origin, callback) => {
+      // Allow requests without an Origin header (e.g. server-to-server).
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(null, false);
+    },
     credentials: true,
   }),
 );
+
 app.use(express.json());
 // Global rate limit for all API endpoints
 app.use("/api", globalApiLimiter);
