@@ -1,40 +1,38 @@
-const nodemailer = require("nodemailer");
-let transporter;
+const { Resend } = require("resend");
 
-function getTransporter() {
-  if (transporter) return transporter;
+let resendClient;
 
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS } = process.env;
+function getResendClient() {
+  if (resendClient) return resendClient;
 
-  if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASS) {
-    throw new Error("Email SMTP configuration is missing");
+  const { RESEND_API_KEY } = process.env;
+
+  if (!RESEND_API_KEY) {
+    throw new Error("RESEND_API_KEY is missing");
   }
 
-  const port = Number(SMTP_PORT);
+  resendClient = new Resend(RESEND_API_KEY);
 
-  transporter = nodemailer.createTransport({
-    host: SMTP_HOST,
-    port,
-    secure: port === 465,
+  return resendClient;
+}
 
-    connectionTimeout: 15000,
-    greetingTimeout: 15000,
-    socketTimeout: 30000,
+async function sendEmail(payload) {
+  const resend = getResendClient();
 
-    auth: {
-      user: SMTP_USER,
-      pass: SMTP_PASS,
-    },
-  });
+  const { data, error } = await resend.emails.send(payload);
 
-  return transporter;
+  if (error) {
+    const err = new Error(error.message || "Email delivery failed");
+    err.code = error.name || "RESEND_ERROR";
+    throw err;
+  }
+
+  return data;
 }
 
 async function sendVerificationOtp(email, otp) {
-  const mailer = getTransporter();
-
-  await mailer.sendMail({
-    from: process.env.EMAIL_FROM || process.env.SMTP_USER,
+  await sendEmail({
+    from: process.env.EMAIL_FROM || "onboarding@resend.dev",
     to: email,
     subject: "Verify your MacroMind account",
     text: [
@@ -58,16 +56,14 @@ async function sendVerificationOtp(email, otp) {
 }
 
 async function sendBugReportEmail(report) {
-  const mailer = getTransporter();
-
   const attachments = (report.screenshots || []).map((file) => ({
     filename: file.filename,
     content: file.file_data,
     contentType: file.mime_type,
   }));
 
-  await mailer.sendMail({
-    from: process.env.EMAIL_FROM || process.env.SMTP_USER,
+  await sendEmail({
+    from: process.env.EMAIL_FROM || "onboarding@resend.dev",
     to: process.env.BUG_REPORT_TO || process.env.SMTP_USER,
     subject: `[MacroMind Bug Report] ${report.title}`,
     text: [
