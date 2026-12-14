@@ -1,13 +1,22 @@
-const fs = require("fs");
-
 const client = require("../../config/openai");
 
 const { buildPhotoMealPrompt } = require("../ai/prompts/photoMealPrompt");
+
 const parseMealResponse = require("../ai/parsers/mealParser");
+
 // const { overrideWithLookup } = require("../ai/services/foodLookup.service");
 
-async function analyzePhoto(imagePath) {
-  const imageBuffer = fs.readFileSync(imagePath);
+async function analyzePhoto(imageBuffer, mimeType) {
+  if (!Buffer.isBuffer(imageBuffer) || imageBuffer.length === 0) {
+    throw new Error("Invalid or empty image buffer");
+  }
+
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+  if (!allowedTypes.includes(mimeType)) {
+    throw new Error("Unsupported image format");
+  }
+
   const base64Image = imageBuffer.toString("base64");
 
   const response = await client.responses.create({
@@ -31,7 +40,7 @@ async function analyzePhoto(imagePath) {
           },
           {
             type: "input_image",
-            image_url: `data:image/jpeg;base64,${base64Image}`,
+            image_url: `data:${mimeType};base64,${base64Image}`,
             detail: "high",
           },
         ],

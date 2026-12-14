@@ -1,4 +1,5 @@
 const express = require("express");
+const multer = require("multer");
 const auth = require("../../middleware/auth");
 const upload = require("./bugReport.upload");
 const bugReportService = require("./bugReport.service");
@@ -24,11 +25,15 @@ router.post(
   (req, res, next) => {
     upload.array("screenshots", 3)(req, res, (error) => {
       if (error) {
-        if (error instanceof require("multer").MulterError) {
+        if (error instanceof multer.MulterError) {
           if (error.code === "LIMIT_FILE_SIZE") {
-            error.message = "Each screenshot must be 5 MB or smaller.";
+            error.message = "Each screenshot must be 1 MB or smaller.";
           } else if (error.code === "LIMIT_FILE_COUNT") {
             error.message = "You can attach up to 3 screenshots.";
+          } else if (error.code === "LIMIT_FIELD_COUNT") {
+            error.message = "Invalid number of form fields.";
+          } else if (error.code === "LIMIT_PART_COUNT") {
+            error.message = "Too many form parts in the request.";
           }
 
           error.statusCode = 400;
